@@ -152,7 +152,11 @@ export class TextToBuyAgent {
         case "change_address": return await this.changeAddress(st, nlu);
         case "remove_item": return await this.remove(st, nlu);
         case "change_item": return await this.addOrChange(st, nlu, "change");
-        case "add_item": return await this.addOrChange(st, nlu, "add");
+        case "add_item":
+          // "the hoodie instead of the tee" is a swap even when the model calls it an add
+          // (qwen2.5:7b on Ollama did; the MLX build of the same model didn't)
+          if (st.lines.length && !st.pending && /\b(instead|swap|rather than)\b/i.test(body)) return await this.addOrChange(st, nlu, "change");
+          return await this.addOrChange(st, nlu, "add");
         default:
           if (st.pending && nlu.items.length) return await this.addOrChange(st, nlu, st.pending.mode);
           return this.other(st);

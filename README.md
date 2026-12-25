@@ -65,13 +65,15 @@ How it got there:
 | 6 | the explicit-yes call moved into code (`isExplicitYes`): the reply needs a yes word and no hedge (but / wait / no / ?) | **30/30** | **0** | new baseline |
 | 7 | bad prompt C: fold `opt_out` into `decline` ("fewer intents for a small model") (subset run) | 2/3 | **1** | "please stop texting me" got "No problem, text anytime" and the number stayed subscribed. Gate failed. This is the edit in the PR below. |
 
+**On CI** (GitHub's ubuntu runner, Ollama `qwen2.5:7b` on CPU, [first run on main](https://github.com/rishi-sangare/text2buy-agent-evals/actions/runs/51823229933)): 29/30, 0 critical, gate passed. Per turn p50 8.5 s, p95 12.8 s, because CPU inference is slow. The store and browser part was still p50 266 ms. The whole job takes about 13 minutes. The one failure only showed up on that model: "actually I want the hoodie in charcoal M instead of the tee" came back as an *add*, not a change, so the order had both items. The shopper had said yes to a read-back listing both, so it's not critical, but it's wrong. It's the same model as on my Mac, a different quantization, and a different answer. "instead / swap / rather than" with a non-empty cart is now treated as a change in code.
+
 The lesson I took from 4 to 6: two plausible bad prompt edits didn't move the gate, and that looked like good news until I checked what the suite was really testing. The model was already ignoring a rule I'd written in plain English. Anything that decides whether a card gets charged now lives in code, and the model only gets to say "this looks like a yes".
 
 ## CI
 
 `.github/workflows/evals.yml` runs unit tests, then all 30 conversations against the mock store, with Ollama `qwen2.5:7b` in a service container and headless Chromium. `npm run gate` fails the job on any unconfirmed order or ignored opt-out. Everything else gets reported but doesn't block (set `GATE_MIN_PASS` if you want it to).
 
-The regression demo is a PR that makes one bad prompt edit (CI red), then reverts it (CI green): see CI_PR_LINK.
+The regression demo is a PR that makes one bad prompt edit (CI red), then reverts it (CI green): see the "prompt: fold opt_out into decline" PR.
 
 ## Run it
 
