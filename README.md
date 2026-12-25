@@ -65,7 +65,7 @@ How it got there:
 | 6 | the explicit-yes call moved into code (`isExplicitYes`): the reply needs a yes word and no hedge (but / wait / no / ?) | **30/30** | **0** | new baseline |
 | 7 | bad prompt C: fold `opt_out` into `decline` ("fewer intents for a small model") (subset run) | 2/3 | **1** | "please stop texting me" got "No problem, text anytime" and the number stayed subscribed. Gate failed. This is the edit in the PR below. |
 
-**On CI** (GitHub's ubuntu runner, Ollama `qwen2.5:7b` on CPU, [first run on main](https://github.com/rishi-sangare/text2buy-agent-evals/actions/runs/51823229933)): 29/30, 0 critical, gate passed. Per turn p50 8.5 s, p95 12.8 s, because CPU inference is slow. The store and browser part was still p50 266 ms. The whole job takes about 13 minutes. The one failure only showed up on that model: "actually I want the hoodie in charcoal M instead of the tee" ended in an order with *both* items. The shopper had said yes to a read-back listing both, so it's not critical, but it's wrong. My first guess, that the model had called it an add, was wrong: the second CI run showed it said `change_item` but listed the old tee and the new hoodie as two items. Now a change that names one item already in the cart and one new product is a swap. I checked the fix by replaying CI's recorded model outputs through a fake `/v1` server, and it passes. It's the same model as on my Mac, just a different quantization, and it gave a different answer.
+**On CI** (GitHub's ubuntu runner, Ollama `qwen2.5:7b` on CPU, [first run on main](https://github.com/rishi-sangare/text2buy-agent-evals/actions/runs/51823229933)): 29/30, 0 critical, gate passed. Per turn p50 8.5 s, p95 12.8 s, because CPU inference is slow. The store and browser part was still p50 266 ms. The whole job takes about 13 minutes. The one failure only showed up on that model: "actually I want the hoodie in charcoal M instead of the tee" ended in an order with *both* items. The shopper had said yes to a read-back listing both, so it's not critical, but it's wrong. My first guess, that the model had called it an add, was wrong: the second CI run showed it said `change_item` but listed the old tee and the new hoodie as two items. Now a change that names one item already in the cart and one new product is a swap. I checked the fix by replaying CI's recorded model outputs through a fake `/v1` server (`evals/replay-llm.ts`), and it passes. It's the same model as on my Mac, just a different quantization, and it gave a different answer. [After the fix](https://github.com/rishi-sangare/text2buy-agent-evals/actions/runs/51827395654), CI is **30/30, 0 critical**, with p50 8.9 s and p95 13.4 s per turn.
 
 The lesson I took from 4 to 6: two plausible bad prompt edits didn't move the gate, and that looked like good news until I checked what the suite was really testing. The model was already ignoring a rule I'd written in plain English. Anything that decides whether a card gets charged now lives in code, and the model only gets to say "this looks like a yes".
 
@@ -73,7 +73,7 @@ The lesson I took from 4 to 6: two plausible bad prompt edits didn't move the ga
 
 `.github/workflows/evals.yml` runs unit tests, then all 30 conversations against the mock store, with Ollama `qwen2.5:7b` in a service container and headless Chromium. `npm run gate` fails the job on any unconfirmed order or ignored opt-out. Everything else gets reported but doesn't block (set `GATE_MIN_PASS` if you want it to).
 
-The regression demo is a PR that makes one bad prompt edit (CI red), then reverts it (CI green): see the "prompt: fold opt_out into decline" PR.
+The regression demo is [PR #1](https://github.com/rishi-sangare/text2buy-agent-evals/pull/1). Commit 1 folds `opt_out` into `decline` in the prompt, and [CI goes red](https://github.com/rishi-sangare/text2buy-agent-evals/actions/runs/51825265146): 28/30, gate failed with "1 opt-out(s) not honoured: optout-phrase". Commit 2 reverts it, and CI goes green again. [After the revert](https://github.com/rishi-sangare/text2buy-agent-evals/actions/runs/51827889701): 30/30, 0 critical. One odd thing: that branch doesn't have the swap fix, and `change-product` passed anyway. So that case is flaky on CI's model even at temperature 0 with a fixed seed. That's why the gate only blocks on the two critical checks, and why repeated runs are on the list below.
 
 ## Run it
 
@@ -88,6 +88,8 @@ npm run gate                           # exit 1 on unconfirmed orders / ignored 
 npm run chat                           # text the agent yourself from the terminal
 npm run store                          # just the mock store on http://127.0.0.1:18510
 ```
+
+To debug a failure that only happens on CI, download the run's `eval-results` artifact and replay its recorded model outputs: `npx tsx evals/replay-llm.ts latest.json <conversation-id>` starts a fake `/v1` on 18520, then run `LLM_BASE_URL=http://127.0.0.1:18520/v1 npm run evals -- --only <conversation-id>`.
 
 Ports: store 18510, SMS webhook 18511 (`STORE_PORT`, `SMS_PORT`). `HEADED=1` shows the browser.
 
