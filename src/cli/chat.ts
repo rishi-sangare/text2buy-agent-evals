@@ -3,7 +3,7 @@
 //   npm run chat              (campaign: Harbor Tee)
 //   npm run chat -- ridge-hoodie
 
-import readline from "node:readline/promises";
+import readline from "node:readline";
 import { startStack } from "../gateway.js";
 import { phoneSend } from "../sms/transport.js";
 
@@ -15,15 +15,18 @@ const campaign = `Harbor Supply: The ${product.title} is here in ${product.optio
 stack.agent.startCampaign(phone, handle, campaign);
 console.log(`store: ${stack.mock?.url ?? process.env.STORE_URL}  webhook: ${stack.webhook.url}\n`);
 console.log(`< ${campaign}`);
-const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-for (;;) {
-  const line = await rl.question("> ");
+const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: process.stdin.isTTY });
+const prompt = () => process.stdout.write("> ");
+prompt();
+for await (const line of rl) {
   if (line === "/quit") break;
+  if (!process.stdin.isTTY) console.log(line);
   const t = performance.now();
   const replies = await phoneSend(stack.webhook.url, phone, stack.sms.brandNumber, line);
   for (const r of replies) console.log(`< ${r}`);
   if (!replies.length) console.log("  (no reply)");
   console.log(`  [${Math.round(performance.now() - t)} ms]`);
+  prompt();
 }
 rl.close();
 await stack.close();
