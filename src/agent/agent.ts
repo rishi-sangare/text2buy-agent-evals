@@ -287,6 +287,17 @@ export class TextToBuyAgent {
       const merged = { ...pending.req, ...nonNull(reqs[0]) };
       return this.apply(st, merged, pending.mode, pending.index, reqs.slice(1));
     }
+    if (mode === "change" && st.lines.length && reqs.length >= 2) {
+      // swap: "the hoodie instead of the tee" -> the model may list both the old and the new item
+      const inCart = (r: ItemReq) => (r.product ? st.lines.findIndex((l) => findProduct(r.product!, this.products).includes(l.product)) : -1);
+      const oldReq = reqs.find((r) => inCart(r) >= 0);
+      const newReq = reqs.find((r) => r.product && inCart(r) < 0);
+      if (oldReq && newReq) {
+        const index = inCart(oldReq);
+        const others = reqs.filter((r) => r !== oldReq && r !== newReq);
+        return this.apply(st, { qty: st.lines[index].qty, ...nonNull(newReq) }, "change", index, others);
+      }
+    }
     if (mode === "change" && st.lines.length) {
       const req = reqs[0];
       let index = st.lines.length - 1;
