@@ -1,0 +1,29 @@
+{
+  "name": "text2buy-agent-evals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Text to Buy SMS agent with a deterministic regression harness (mock Shopify-shaped store, simulated SMS).",
+  "scripts": {
+    "store": "tsx src/store/server.ts",
+    "chat": "tsx src/cli/chat.ts",
+    "evals": "tsx evals/run.ts",
+    "gate": "tsx evals/gate.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "playwright": "^1.66.1",
+    "zod": "^3.25.76"
+  }
+}

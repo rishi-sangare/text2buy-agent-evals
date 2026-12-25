@@ -1,0 +1,5 @@
+node_modules/
+evals/results/runs/
+.DS_Store
+*.log
+scratch/
